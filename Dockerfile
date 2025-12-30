@@ -4,7 +4,7 @@ FROM python:3.11.4-slim-bullseye AS install-browser
 
 # Install Chromium, Chromedriver, Firefox, Geckodriver, and build tools in one layer
 RUN apt-get update \
-    && apt-get install -y gnupg wget ca-certificates --no-install-recommends \
+    && apt-get install -y gnupg wget curl ca-certificates --no-install-recommends \
     && ARCH=$(dpkg --print-architecture) \
     && wget -qO - https://dl.google.com/linux/linux_signing_key.pub | apt-key add - \
     && echo "deb [arch=${ARCH}] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list \

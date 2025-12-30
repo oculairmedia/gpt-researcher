@@ -1,0 +1,85 @@
+services:
+  gpt-researcher:
+    image: gptresearcher/gpt-researcher:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gpt-researcher-backend
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL}
+      FAST_LLM: ${FAST_LLM:-openai:haiku-4-5}
+      SMART_LLM: ${SMART_LLM:-openai:haiku-4-5}
+      STRATEGIC_LLM: ${STRATEGIC_LLM:-openai:haiku-4-5}
+      EMBEDDING: ${EMBEDDING:-ollama:mxbai-embed-large}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://192.168.50.80:11434}
+      RETRIEVER: ${RETRIEVER:-searx}
+      SEARX_URL: ${SEARX_URL:-http://192.168.50.90:8287/}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      LANGCHAIN_API_KEY: ${LANGCHAIN_API_KEY:-}
+      LOGGING_LEVEL: ${LOGGING_LEVEL:-INFO}
+      DOC_PATH: /usr/src/app/my-docs
+      HOST: 0.0.0.0
+      PORT: 8102
+      MAX_SCRAPER_WORKERS: ${MAX_SCRAPER_WORKERS:-10}
+      SCRAPER_RATE_LIMIT_DELAY: ${SCRAPER_RATE_LIMIT_DELAY:-0.0}
+    volumes:
+      - ./my-docs:/usr/src/app/my-docs:rw
+      - ./outputs:/usr/src/app/outputs:rw
+      - ./logs:/usr/src/app/logs:rw
+    user: root
+    restart: unless-stopped
+    ports:
+      - "8102:8102"
+    networks:
+      - gpt-researcher-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8102/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  gptr-nextjs:
+    image: gptresearcher/gptr-nextjs:local
+    build:
+      context: ./frontend/nextjs
+      dockerfile: Dockerfile.dev
+    container_name: gpt-researcher-frontend
+    stdin_open: true
+    environment:
+      CHOKIDAR_USEPOLLING: "true"
+      LOGGING_LEVEL: INFO
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
+      NEXT_PUBLIC_GPTR_API_URL: ${NEXT_PUBLIC_GPTR_API_URL:-http://192.168.50.90:8102}
+      NODE_ENV: development
+      PORT: 3102
+    volumes:
+      - ./outputs:/app/outputs
+    restart: unless-stopped
+    ports:
+      - "3102:3102"
+    networks:
+      - gpt-researcher-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      gpt-researcher:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3102"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+networks:
+  gpt-researcher-network:
+    driver: bridge
+
+volumes:
+  my-docs:
+  outputs:
+  logs:
